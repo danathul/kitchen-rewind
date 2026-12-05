@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مخبز الزمن | Point-in-time recovery</title>
+<style>
+:root{font-family:"Segoe UI",Tahoma,sans-serif;color:#2d233a;background:#fdf5ee;--ink:#2d233a;--muted:#635867;--purple:#633b84;--line:#e9dbe6;--pink:#fce2df;--paper:#fffdfb;--mint:#daf4e8}
+*{box-sizing:border-box}
+body{margin:0}
+main{max-width:1080px;margin:auto;padding:24px clamp(16px,4vw,44px) 48px}
+h1,h2,h3,p{margin:0}p{line-height:1.65}h2{font-size:1.28rem}h3{font-size:1.06rem}
+.top,.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.top{justify-content:space-between;margin-bottom:16px}
+.topic{color:var(--muted);font-size:.9rem}.brand{font-weight:800}
+.hero{background:#f8dfeb;border:1px solid #edd0e1;border-radius:30px;padding:clamp(20px,4vw,38px);display:grid;grid-template-columns:1fr auto;align-items:center;gap:20px;overflow:hidden}
+.hero h1{font-size:clamp(2rem,5vw,4rem);line-height:1.15;margin-bottom:10px}.hero p{max-width:57ch}
+.sticker{display:grid;place-items:center;background:#fff3d3;border:3px solid var(--ink);border-radius:29px;width:112px;height:102px;font-size:53px;transform:rotate(-9deg);box-shadow:5px 6px 0 #b984a9}
+nav{margin:18px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;font-weight:700;color:var(--ink);background:var(--paper);border:1px solid #c8b7cc;border-radius:12px;padding:9px 13px;min-height:44px;cursor:pointer}
+button:hover:not(:disabled){background:#f4e8f8}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #8254a3;outline-offset:3px}button:disabled{opacity:.55;cursor:default}
+button.primary,button[aria-pressed=true]{background:var(--purple);color:#fff;border-color:var(--purple)}
+button.primary:hover:not(:disabled),button[aria-pressed=true]:hover:not(:disabled){background:#502d6d}
+.layout{display:grid;grid-template-columns:1.13fr .87fr;gap:16px;align-items:start}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 5px 0 #efe2e9}
+.stack>*+*{margin-top:12px}.sub{color:var(--muted);font-size:.94rem}
+fieldset{border:0;margin:0;padding:0;min-width:0}legend{font-weight:700;margin-bottom:8px}
+.steps{display:grid;gap:8px}
+.step{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:10px;padding:11px;border:1px solid var(--line);border-radius:12px;min-height:49px;cursor:pointer}
+.step:has(input:checked){border-color:var(--purple);background:#f5eaf8}
+input[type=radio]{accent-color:var(--purple);width:18px;height:18px;margin:0}
+time,.number{font-variant-numeric:tabular-nums;font-weight:800}.number{background:#f1e8f8;border-radius:10px;padding:5px 10px}
+.ticket{display:flex;align-items:center;gap:9px;border:1px dashed #8fae9c;border-radius:12px;background:var(--mint);padding:9px 11px;animation:arrive .24s ease-out}
+.ticket small{margin-inline-start:auto;color:#345347}
+.empty{padding:12px 0;color:var(--muted)}.verdict{border-radius:12px;background:#fff0cf;padding:11px}.verdict.good{background:var(--mint)}.verdict.bad{background:var(--pink)}
+.replay{padding:10px 12px;background:#f5eaf8;border-radius:12px}
+.replay progress{display:block;width:100%;height:12px;margin-top:6px;accent-color:var(--purple)}
+.ticket.receipt-ticket{background:#fff0cf;border-color:#ac7830;animation:ticket-pop .42s ease-out}
+.receipt-ticket small{color:#694416}
+.vote{margin-top:16px}.vote-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}.vote-options button{display:grid;gap:3px}.vote-options small{font-weight:500}
+.lesson,.quiz{margin-top:16px}
+.stage-nav{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0;padding:0;list-style:none}
+.stage-nav li{padding:6px 10px;border-radius:20px;background:#eee3eb;color:var(--muted)}
+.stage-nav li[aria-current=step]{background:var(--purple);color:white}
+.page-actions{margin-top:18px}
+.demo-choice{background:#fff0cf;padding:9px 12px;border-radius:12px}
+.term{display:block;color:var(--purple);font-size:.88rem;margin:4px 0}
+.quiz-prompt{margin-bottom:5px}
+.quiz-option [lang=en]{display:inline-block}
+.lesson-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
+.lesson-card{background:#f6edf8;border-radius:12px;padding:12px}
+.receipt-lesson{background:#fff0cf;border-radius:14px;padding:14px}
+.receipt-lesson ul{margin:0;padding-inline-start:1.5em}
+.receipt-lesson li+li{margin-top:6px}
+.quiz-question{padding:12px 0;border-top:1px solid var(--line)}
+.quiz-question legend{padding:0}
+.quiz-options{display:grid;gap:5px}
+.quiz-option{display:flex;align-items:center;gap:9px;min-height:44px;padding:6px 9px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.quiz-option:has(input:checked){background:#f5eaf8;border-color:var(--purple)}
+.quiz-option input{flex:none}
+.quiz-feedback{margin-top:8px}
+details{margin-top:18px;padding:12px 15px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}summary{cursor:pointer;font-weight:700}details p{margin-top:7px}
+[hidden]{display:none!important}
+@keyframes arrive{from{transform:translateY(5px);opacity:.45}to{transform:translateY(0);opacity:1}}
+@keyframes ticket-pop{0%{scale:.96;opacity:.55}65%{scale:1.02}100%{scale:1;opacity:1}}
+@media(max-width:720px){.layout{grid-template-columns:1fr}.sticker{width:74px;height:70px;font-size:36px}}
+@media(max-width:400px){.hero{grid-template-columns:1fr}.sticker{display:none}.panel{padding:15px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <span class="brand">🧁 مخبز الزمن</span>
+    <bdi class="topic" lang="en">Point-in-time recovery · Binary Log</bdi>
+  </header>
+  <section class="hero">
+    <div><h1>رجّعوا طلبات المخبز!</h1><p>تعلّمي كيف بترجعي قاعدة البيانات للحظة قبل الحذف.</p></div>
+    <span class="sticker" aria-hidden="true">🧁</span>
+  </section>
+  <ol class="stage-nav" aria-label="مراحل اللعبة">
+    <li aria-current="step">الشرح</li><li>الديمو</li><li>جرّبي بنفسك</li><li>الامتحان</li>
+  </ol>
+  <section id="practice-page" hidden>
+  <div class="stack">
+    <h2 tabindex="-1">جرّبي بنفسك</h2>
+    <p id="story"></p>
+  </div>
+  <nav aria-label="الجولات">
+    <button type="button" id="training" aria-pressed="true">جولة التدريب</button>
+    <button type="button" id="challenge" aria-pressed="false">تحدّي الصف وإيصال ريم</button>
+  </nav>
+  <div class="layout">
+    <section class="panel stack">
+      <h2>سجلّ التغييرات</h2>
+      <p class="sub" id="instructions"></p>
+      <fieldset id="timeline"><legend>آخر عملية رح تعيدوها</legend><div class="steps" id="steps"></div></fieldset>
+      <div class="row">
+        <button type="button" class="primary" id="restore">ابدؤوا الاسترجاع</button>
+        <button type="button" id="reset">أعيدوا الجولة</button>
+      </div>
+    </section>
+    <section class="panel stack">
+      <div class="top"><h2>طلبات المخبز</h2><span class="number" id="count">0 طلبات</span></div>
+      <p id="status" class="sub" role="status"></p>
+      <div class="replay" id="replay" hidden>
+        <label id="replay-label" for="replay-progress" class="sub"></label>
+        <progress id="replay-progress" value="0" max="1"></progress>
+      </div>
+      <div id="receipt" class="verdict stack" hidden>
+        <h3>🧾 ريم ورجّتنا إيصالها</h3>
+        <p>طلب <bdi>#204</bdi> · كب كيك ليمون · <bdi>14:10</bdi></p>
+        <button type="button" class="primary" id="recover-receipt">أضيفوا طلب ريم من الإيصال</button>
+      </div>
+      <div id="orders" class="stack"></div>
+      <p id="verdict" class="verdict" role="status" hidden></p>
+    </section>
+  </div>
+  <section id="voting" class="panel stack vote" hidden>
+    <h2>تصويت الصف</h2>
+    <p class="sub">اختاروا ممثّل يجمع الأصوات. كل ضغطة بتسجّل صوت للوقت المكتوب على الزر.</p>
+    <div id="vote-options" class="vote-options"></div>
+    <button type="button" id="use-vote" disabled>اختاروا وقت الأغلبية</button>
+    <p id="vote-status" class="sub" role="status"></p>
+  </section>
+  <div class="row page-actions"><button type="button" data-page="demo">ارجعي للديمو</button><button type="button" class="primary" data-page="exam">فهمت، جاهزة للامتحان</button></div>
+  </section>
+  <section id="lesson-page" class="panel stack lesson" aria-labelledby="lesson-title">
+    <h2 id="lesson-title" tabindex="-1">📖 كيف بنرجّع الطلبات؟</h2>
+    <p><bdi lang="en">Point-in-time recovery (PITR)</bdi> يعني ترجّعي قاعدة البيانات لحالتها عند نقطة محدّدة، مثل اللحظة اللي سبقت حذف الطلبات.</p>
+    <div class="lesson-grid">
+      <div class="lesson-card"><h3>📦 النسخة الاحتياطية</h3><bdi class="term" lang="en">Backup · Restore a backup</bdi><p>منها بنبدأ. فيها الطلبات اللي كانت موجودة وقت أخذ النسخة.</p></div>
+      <div class="lesson-card"><h3>🧾 سجلّ التغييرات</h3><bdi class="term" lang="en">Binary log · Replay events</bdi><p>منعيد تنفيذ التغييرات اللي صارت بعد النسخة بالترتيب، لحد النقطة اللي اخترناها.</p></div>
+      <div class="lesson-card"><h3>⏸ نقطة الاسترجاع</h3><bdi class="term" lang="en">Recovery point</bdi><p>منوقف قبل العملية الغلط. أي طلب وصل بعد نقطة الاسترجاع بدّه معالجة منفصلة.</p></div>
+    </div>
+    <div class="receipt-lesson stack">
+      <h3>🧾 شو بصير بالتغييرات السليمة بعد الغلطة؟</h3>
+      <bdi class="term" lang="en">Valid changes after the recovery point</bdi>
+      <p>ممكن يصير حذف أو تعديل بالغلط وتضلّ قاعدة البيانات تستقبل تغييرات سليمة بعده، مثل إضافة طلب جديد. وقت الاسترجاع مهم لأنه بحدّد أي تغييرات رح تدخل بالحالة المسترجعة.</p>
+      <ul>
+        <li><strong>إذا وقفنا قبل الغلطة:</strong> منرجّع الحالة السليمة القديمة. التغييرات اللي صارت بعد نقطة الاسترجاع بتضلّ خارجها.</li>
+        <li><strong>إذا كمّلنا تشغيل السجلّ لما بعد الغلطة:</strong> منعيد تنفيذ العملية الغلط بالترتيب، وبعدين التغييرات اللي إجت بعدها.</li>
+      </ul>
+      <p><strong>كيف منحافظ على الشغل السليم؟</strong> منسترجع لقبل الغلطة، وبعدين منراجع التغييرات السليمة اللي صارت بعدها. إذا عنا مصدر موثوق مثل إيصال، منقدر نضيف الطلب اللي ناقص بخطوة منفصلة.</p>
+      <p class="sub">بصفحة «جرّبي بنفسك»، افتحي «تحدّي الصف وإيصال ريم» وطبّقي هالفكرة.</p>
+    </div>
+    <button type="button" class="primary" data-page="demo">فهمت، ورّيني الديمو</button>
+  </section>
+  <section id="demo-page" class="panel stack" hidden aria-labelledby="demo-title">
+    <h2 id="demo-title" tabindex="-1">🎬 شوفي الاسترجاع خطوة خطوة</h2>
+    <h3 id="demo-scenario"></h3>
+    <p id="demo-incident"></p>
+    <p class="demo-choice">نقطة الاسترجاع <bdi lang="en">(Recovery point)</bdi> · <bdi id="demo-cutoff"></bdi></p>
+    <p id="demo-status" role="status"></p>
+    <div id="demo-orders" class="stack"></div>
+    <div class="row page-actions">
+      <button type="button" data-page="lesson">ارجعي للشرح</button>
+      <button type="button" id="replay-demo">أعيدي الديمو</button>
+      <button type="button" id="next-demo">شغّلي مثال جديد</button>
+      <button type="button" class="primary" id="try-practice" data-page="practice" disabled>فهمت، خلّيني أجرّب</button>
+    </div>
+  </section>
+  <section id="exam-page" class="panel stack quiz" hidden aria-labelledby="quiz-title">
+    <h2 id="quiz-title" tabindex="-1">🧁 اختبار المخبز</h2>
+    <p class="sub">الأسئلة بالإنجليزي زي الكويز. آخر سؤال فيه حالة جديدة. إذا احتجتي، اعرضي الترجمة العربية.</p>
+    <label class="row"><input type="checkbox" id="quiz-translation"> اعرضي الترجمة العربية</label>
+    <form id="quiz" class="stack">
+      <div id="quiz-questions" class="stack"></div>
+      <div class="row">
+        <button class="primary" type="submit">تحقّقوا من الإجابات</button>
+        <button type="reset">جرّبوا من جديد</button>
+      </div>
+      <div id="quiz-result" class="verdict stack" hidden>
+        <p id="quiz-score" role="status"></p>
+        <button type="button" id="quiz-review" data-page="lesson">راجعي الشرح</button>
+      </div>
+    </form>
+    <button type="button" data-page="practice">ارجعي للتجربة</button>
+  </section>
+</main>
+<script>
+const get = id => document.getElementById(id);
+const order = (id, name, item, icon) => ({id, name, item, icon});
+const add = (time, ticket) => ({time, label: 'إضافة طلب ' + ticket.name, ticket});
+const wipe = time => ({time, label: 'حذف كل الطلبات'});
+const base = order(101, 'ليان', 'كب كيك فراولة', '🧁');
+const rounds = {
+  training: {
+    story: 'طلب واحد بالنسخة الاحتياطية، وبعدها وصل طلبان. الساعة 10:05 انحذف كل شي. جرّبوا تختاروا وين توقفوا الاسترجاع.',
+    initial: 'طلبات المتجر اختفت بعد الحذف.',
+    backup: '10:00',
+    events: [add('10:02', order(102, 'نور', 'كوكيز شوكولاتة', '🍪')), add('10:04', order(103, 'سامر', 'دونات سكر', '🍩')), wipe('10:05')],
+    feedback: [
+      'رجع طلب ليان من النسخة. طلبا نور وسامر وصلا بعد وقت النسخة.',
+      'رجع طلب نور. الاسترجاع وقف قبل إضافة طلب سامر.',
+      'رجعت الطلبات الثلاثة لأنكم شملتوا آخر إضافة ووقفتوا قبل الحذف.',
+      'رجعت الطلبات أولًا، وبعدين اختفت لأنكم أعدتوا تنفيذ أمر الحذف.'
+    ]
+  },
+  challenge: {
+    story: 'المخبز بده يرجّع أكبر عدد من طلباته القديمة. آخر إيصال سليم كان الساعة 14:06، وبعده وصل تنبيه الحذف الساعة 14:08. صوّتوا وين توقفوا الاسترجاع.',
+    initial: 'بعد الحادثة، المحل فيه طلب واحد وصل متأخّر.',
+    backup: '14:00',
+    events: [add('14:03', order(202, 'جنى', 'كوكيز فانيلا', '🍪')), add('14:06', order(203, 'آدم', 'دونات توت', '🍩')), wipe('14:08'), add('14:10', order(204, 'ريم', 'كب كيك ليمون', '🧁'))],
+    feedback: [
+      'النسخة فيها طلب ليان فقط. وصلت طلبات ثانية بعدها وقبل الحذف.',
+      'رجع طلب جنى. لو كملتوا للعملية التالية، برجع كمان طلب آدم.',
+      'رجعت طلبات ليان وجنى وآدم. طلب ريم وصل بعد الحذف، فبيضل خارج الحالة المسترجعة وبدّه معالجة منفصلة.',
+      'نفّذتوا أمر الحذف من جديد. طلب ريم وصل بعد النقطة اللي اخترتوها.',
+      'رجع طلب ريم وحده. سجلّ الحذف انعاد بعد الطلبات القديمة وقبل طلب ريم.'
+    ]
+  }
+};
+
+let mode = 'training';
+let votes = [];
+let runId = 0;
+let restoredOrders = [];
+const current = () => rounds[mode];
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function drawOrders(orders, receiptId = null, target = 'orders') {
+  if (target === 'orders') get('count').textContent = 'عدد الطلبات ' + orders.length;
+  get(target).replaceChildren(...orders.map(ticket => {
+    const row = document.createElement('div');
+    row.className = ticket.id === receiptId ? 'ticket receipt-ticket' : 'ticket';
+    row.innerHTML = '<span aria-hidden="true"></span><span></span><small><bdi></bdi></small>';
+    row.children[0].textContent = ticket.icon;
+    row.children[1].textContent = ticket.name + ' · ' + ticket.item;
+    row.querySelector('bdi').textContent = (ticket.id === receiptId ? 'من الإيصال · ' : '') + '#' + ticket.id;
+    return row;
+  }));
+}
+
+function showProgress(applied, total) {
+  const progress = get('replay-progress');
+  progress.max = total + 1;
+  progress.value = applied + 1;
+  get('replay-label').textContent = 'النسخة جاهزة · أُعيد تنفيذ ' + applied + ' من ' + total + ' عمليات مختارة';
+}
+
+function drawVotes() {
+  const buttons = [...get('vote-options').children];
+  buttons.forEach((button, index) => {
+    button.lastElementChild.textContent = votes[index] + ' صوت';
+  });
+  get('use-vote').disabled = get('timeline').disabled || !votes.some(Boolean);
+}
+
+function startRound(nextMode = mode) {
+  runId++;
+  mode = nextMode;
+  const data = current();
+  const challenge = mode === 'challenge';
+  const points = [data.backup, ...data.events.map(event => event.time)];
+  votes = points.map(() => 0);
+  for (const name of Object.keys(rounds)) get(name).setAttribute('aria-pressed', String(name === mode));
+  get('story').textContent = data.story;
+  get('instructions').textContent = challenge ? 'وصف العمليات مخفي لحد ما تمرّوا عليها أثناء الاسترجاع.' : 'جرّبوا النسخة وحدها، وبعدها جرّبوا تضمّوا آخر عملية.';
+  get('steps').replaceChildren(...points.map((time, index) => {
+    const label = document.createElement('label');
+    label.className = 'step';
+    label.innerHTML = '<input type="radio" name="point"><time dir="ltr"></time><span></span>';
+    label.firstElementChild.value = index;
+    label.firstElementChild.checked = index === 0;
+    label.querySelector('time').textContent = time;
+    label.lastElementChild.textContent = index === 0 ? 'النسخة الاحتياطية' : (challenge ? 'عملية في السجلّ' : data.events[index - 1].label);
+    return label;
+  }));
+  get('voting').hidden = !challenge;
+  get('vote-options').replaceChildren(...points.map((time, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.innerHTML = '<bdi></bdi><small></small>';
+    button.firstElementChild.textContent = time;
+    button.addEventListener('click', () => {
+      votes[index]++;
+      get('vote-status').textContent = '';
+      drawVotes();
+    });
+    return button;
+  }));
+  drawVotes();
+  get('vote-status').textContent = '';
+  get('status').textContent = data.initial;
+  get('verdict').hidden = true;
+  get('receipt').hidden = true;
+  get('replay').hidden = true;
+  restoredOrders = [];
+  get('timeline').disabled = false;
+  get('restore').disabled = false;
+  drawOrders(challenge ? [data.events.at(-1).ticket] : []);
+}
+
+get('use-vote').addEventListener('click', () => {
+  const max = Math.max(...votes);
+  const winners = votes.map((count, index) => count === max ? index : -1).filter(index => index >= 0);
+  if (winners.length > 1) {
+    get('vote-status').textContent = 'في تعادل. أضيفوا صوت حاسم أو اختاروا الوقت من السجلّ.';
+    return;
+  }
+  const input = get('steps').children[winners[0]].firstElementChild;
+  input.checked = true;
+  get('vote-status').textContent = 'اخترنا نقطة الاسترجاع حسب التصويت. اضغطوا «ابدؤوا الاسترجاع» للتجربة.';
+  if (!get('timeline').disabled) input.focus();
+});
+
+get('restore').addEventListener('click', async () => {
+  const myRun = ++runId;
+  const cutoff = Number(document.querySelector('input[name="point"]:checked').value);
+  const data = current();
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let orders = [base];
+  get('restore').disabled = true;
+  get('timeline').disabled = true;
+  get('use-vote').disabled = true;
+  get('verdict').hidden = true;
+  get('receipt').hidden = true;
+  drawOrders(orders);
+  get('replay').hidden = false;
+  showProgress(0, cutoff);
+  get('status').textContent = 'تم تحميل النسخة الاحتياطية من الساعة ' + data.backup;
+  for (const [index, event] of data.events.slice(0, cutoff).entries()) {
+    if (!reduced) await delay(620);
+    if (myRun !== runId) return;
+    orders = event.ticket ? [...orders, event.ticket] : [];
+    get('status').textContent = event.time + ' · ' + event.label;
+    get('steps').children[index + 1].lastElementChild.textContent = event.label;
+    showProgress(index + 1, cutoff);
+    drawOrders(orders);
+  }
+  const verdict = get('verdict');
+  verdict.className = 'verdict' + (cutoff === 2 ? ' good' : cutoff > 2 ? ' bad' : '');
+  verdict.textContent = data.feedback[cutoff];
+  verdict.hidden = false;
+  restoredOrders = orders;
+  get('receipt').hidden = mode !== 'challenge' || cutoff !== 2;
+  get('recover-receipt').disabled = false;
+  get('timeline').disabled = false;
+  get('restore').disabled = false;
+  drawVotes();
+});
+
+get('recover-receipt').addEventListener('click', () => {
+  const ticket = rounds.challenge.events.at(-1).ticket;
+  if (get('receipt').hidden || restoredOrders.some(order => order.id === ticket.id)) return;
+  restoredOrders = [...restoredOrders, ticket];
+  drawOrders(restoredOrders, ticket.id);
+  get('verdict').textContent = 'رجعوا ٣ طلبات بالاسترجاع، وأضفتوا طلب ريم من الإيصال. صار عندكم ٤ طلبات.';
+  get('recover-receipt').disabled = true;
+});
+
+get('training').addEventListener('click', () => startRound('training'));
+get('challenge').addEventListener('click', () => startRound('challenge'));
+get('reset').addEventListener('click', () => startRound());
+startRound();
+
+const questions = [
+  {
+    prompt: 'جنى طلبت الساعة 14:03، بعد نسخة 14:00. كيف بنرجّع طلبها؟',
+    english: 'Jana’s order was added at 14:03, after the 14:00 backup. How can you recover it?',
+    options: ['بنحمّل النسخة الاحتياطية لحالها', 'بنحمّل النسخة وبنعيد تشغيل السجلّ لحد إضافة طلبها', 'بنبدأ إعادة التشغيل من لحظة الحذف'],
+    englishOptions: ['Restore the backup only', 'Restore the backup and replay the binary log through the event that added her order', 'Start replaying at the delete event'],
+    answer: 1,
+    explanation: 'النسخة أقدم من طلب جنى. إضافة الطلب موجودة ضمن التغييرات اللي بنعيد تشغيلها.'
+  },
+  {
+    prompt: 'آخر طلب قديم انضاف الساعة 14:06، والحذف صار الساعة 14:08. وين بتوقفوا؟',
+    english: 'The last valid order was added at 14:06. An accidental delete ran at 14:08. Where should replay stop?',
+    options: ['بعد إضافة آخر طلب عند 14:06', 'بعد تنفيذ الحذف عند 14:08', 'بعد إضافة طلب ريم عند 14:10'],
+    englishOptions: ['After the last valid order at 14:06', 'After the delete at 14:08', 'After Reem’s order at 14:10'],
+    answer: 0,
+    explanation: 'الوقوف عند 14:06 بيشمل آخر طلب قديم وبيترك أمر الحذف خارج الاسترجاع.'
+  },
+  {
+    prompt: 'استرجعتوا لحد 14:06. ليش طلب ريم اللي وصل الساعة 14:10 مش ظاهر؟',
+    english: 'You recovered to 14:06. Why is Reem’s 14:10 order missing?',
+    options: ['لأن النسخة الاحتياطية خربانة', 'لأن عملية إضافة طلبها صارت بعد نقطة الاسترجاع', 'لأن طلبها كان من الطلبات اللي انحذفت عند 14:08'],
+    englishOptions: ['The backup is corrupted', 'The event that added her order occurred after the recovery point', 'Her order was deleted at 14:08'],
+    answer: 1,
+    explanation: 'طلب ريم وصل بعد الحذف وبعد نقطة الاسترجاع. عشان هيك استخدمنا إيصالها لإضافة الطلب بخطوة منفصلة.'
+  },
+  {
+    prompt: 'متجر أخذ نسخة الساعة 18:00. عدّل سعر منتج بشكل صحيح الساعة 18:04، وبالساعة 18:09 غيّر كل الأسعار بالغلط. الساعة 18:12 انضاف منتج جديد. لأي نقطة منسترجع عشان نحافظ على تعديل السعر الصحيح؟',
+    english: 'A shop took a backup at 18:00. At 18:04, a valid price update ran. At 18:09, a faulty update overwrote every price. At 18:12, a new product was added. Which recovery point keeps the valid price update without replaying the faulty update?',
+    options: ['الساعة 18:00، عند النسخة الاحتياطية', 'مباشرة بعد التعديل الصحيح الساعة 18:04', 'مباشرة بعد إضافة المنتج الساعة 18:12'],
+    englishOptions: ['At the 18:00 backup', 'Immediately after the valid update at 18:04', 'Immediately after the product was added at 18:12'],
+    answer: 1,
+    explanation: 'النسخة وحدها بتضيّع تعديل السعر الصحيح. الوقوف بعد 18:04 بيحفظه من غير ما يعيد تحديث 18:09. المنتج الجديد بيضل خارج الحالة المسترجعة.'
+  }
+];
+
+get('quiz-questions').replaceChildren(...questions.map((question, index) => {
+  const fieldset = document.createElement('fieldset');
+  fieldset.className = 'quiz-question';
+  const legend = document.createElement('legend');
+  legend.lang = 'en';
+  legend.dir = 'ltr';
+  legend.textContent = (index + 1) + '. ' + question.english;
+  const translation = document.createElement('p');
+  translation.className = 'sub quiz-prompt';
+  translation.dataset.translation = '';
+  translation.hidden = true;
+  translation.textContent = question.prompt;
+  const choices = document.createElement('div');
+  choices.className = 'quiz-options';
+  question.options.forEach((option, optionIndex) => {
+    const label = document.createElement('label');
+    label.className = 'quiz-option';
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'question-' + index;
+    input.value = optionIndex;
+    input.required = true;
+    const text = document.createElement('span');
+    const english = document.createElement('span');
+    english.lang = 'en';
+    english.dir = 'ltr';
+    english.textContent = question.englishOptions[optionIndex];
+    const arabic = document.createElement('small');
+    arabic.dataset.translation = '';
+    arabic.hidden = true;
+    arabic.className = 'term';
+    arabic.textContent = option;
+    text.append(english, arabic);
+    label.append(input, text);
+    choices.append(label);
+  });
+  const feedback = document.createElement('p');
+  feedback.id = 'quiz-feedback-' + index;
+  feedback.hidden = true;
+  fieldset.append(legend, translation, choices, feedback);
+  return fieldset;
+}));
+
+get('quiz').addEventListener('submit', event => {
+  event.preventDefault();
+  const answers = new FormData(event.currentTarget);
+  let score = 0;
+  let firstMiss = -1;
+  questions.forEach((question, index) => {
+    const correct = answers.get('question-' + index) === String(question.answer);
+    score += Number(correct);
+    if (!correct && firstMiss === -1) firstMiss = index;
+    const feedback = get('quiz-feedback-' + index);
+    feedback.className = 'verdict quiz-feedback ' + (correct ? 'good' : 'bad');
+    feedback.textContent = (correct ? '✓ صح. ' : 'الإجابة الصح: ' + question.options[question.answer] + '. ') + question.explanation;
+    if (!correct) {
+      const correction = document.createElement('bdi');
+      correction.lang = 'en';
+      correction.className = 'term';
+      correction.textContent = question.englishOptions[question.answer];
+      feedback.append(correction);
+    }
+    feedback.hidden = false;
+  });
+  const result = get('quiz-score');
+  result.textContent = 'النتيجة ' + score + ' من ' + questions.length;
+  const summary = get('quiz-result');
+  summary.className = 'verdict stack' + (firstMiss === -1 ? ' good' : '');
+  const review = get('quiz-review');
+  review.hidden = firstMiss === -1;
+  review.dataset.page = firstMiss === 0 ? 'lesson' : 'practice';
+  review.textContent = firstMiss === 0 ? 'راجعي الشرح' : 'ارجعي للتجربة وجرّبي نقطة ثانية';
+  summary.hidden = false;
+});
+
+function clearQuizFeedback() {
+  get('quiz-result').hidden = true;
+  questions.forEach((_, index) => { get('quiz-feedback-' + index).hidden = true; });
+}
+
+get('quiz').addEventListener('reset', clearQuizFeedback);
+get('quiz').addEventListener('change', clearQuizFeedback);
+get('quiz-translation').addEventListener('change', event => {
+  document.querySelectorAll('[data-translation]').forEach(item => {
+    item.hidden = !event.currentTarget.checked;
+  });
+});
+
+const pages = ['lesson', 'demo', 'practice', 'exam'];
+let demoRun = 0;
+let demoIndex = 0;
+const demoScenarios = [
+  {
+    name: 'كل طلبات الصبح اختفت',
+    backup: '10:00', saved: [base], events: rounds.training.events.slice(0, 2),
+    errorTime: '10:05', incident: 'انحذفت كل الطلبات. منرجّع الحالة لآخر إضافة قبل الحذف.',
+    before: [], beforeText: 'بعد الحادثة · المخبز فاضي.'
+  },
+  {
+    name: 'طلب حفلة عيد الميلاد انحذف',
+    backup: '11:00', saved: [order(301, 'تالا', 'كيكة فراولة', '🎂')],
+    events: [add('11:07', order(302, 'ميرا', 'بوكس عيد ميلاد', '🎁'))],
+    errorTime: '11:09', incident: 'انحذف طلب ميرا لحاله بالغلط. منعيد إضافة طلبها وبنوقف قبل الحذف.',
+    before: [order(301, 'تالا', 'كيكة فراولة', '🎂')], beforeText: 'بعد الحادثة · طلب تالا موجود وطلب ميرا غايب.'
+  },
+  {
+    name: 'كل الطلبات صارت نفس الصنف!',
+    backup: '16:00', saved: [order(401, 'ريان', 'تارت ليمون', '🥧'), order(402, 'لانا', 'كوكيز', '🍪')],
+    events: [add('16:03', order(403, 'جود', 'تشيز كيك', '🍰')), add('16:06', order(404, 'مالك', 'مافن توت', '🧁')), add('16:08', order(405, 'هيا', 'دونات', '🍩'))],
+    errorTime: '16:11', incident: 'تحديث بالغلط غيّر الصنف في كل طلب إلى «دونات». منسترجع الحالة قبل التحديث.',
+    before: [
+      order(401, 'ريان', 'دونات', '🍩'), order(402, 'لانا', 'دونات', '🍩'),
+      order(403, 'جود', 'دونات', '🍩'), order(404, 'مالك', 'دونات', '🍩'), order(405, 'هيا', 'دونات', '🍩')
+    ], beforeText: 'بعد الحادثة · كل الطلبات ظاهرة كدونات.'
+  }
+];
+
+async function playDemo() {
+  const thisRun = ++demoRun;
+  const scenario = demoScenarios[demoIndex];
+  const cutoff = scenario.events.at(-1).time;
+  const pause = matchMedia('(prefers-reduced-motion: reduce)').matches ? 150 : 900;
+  const status = get('demo-status');
+  let orders = scenario.before;
+  get('demo-scenario').textContent = scenario.name;
+  get('demo-incident').textContent = scenario.incident;
+  get('demo-cutoff').textContent = cutoff;
+  get('try-practice').disabled = true;
+  get('replay-demo').disabled = true;
+  drawOrders(orders, null, 'demo-orders');
+  status.textContent = scenario.beforeText;
+  await delay(pause);
+  if (thisRun !== demoRun) return;
+  orders = [...scenario.saved];
+  drawOrders(orders, null, 'demo-orders');
+  status.textContent = scenario.backup + ' · حمّلنا النسخة الاحتياطية.';
+  for (const event of scenario.events) {
+    await delay(pause);
+    if (thisRun !== demoRun) return;
+    orders = [...orders, event.ticket];
+    drawOrders(orders, null, 'demo-orders');
+    status.textContent = event.time + ' · ' + event.label;
+  }
+  await delay(pause);
+  if (thisRun !== demoRun) return;
+  status.textContent = 'وقفنا عند ' + cutoff + '، قبل العملية الغلط الساعة ' + scenario.errorTime + '. عدد الطلبات السليمة ' + orders.length + '.';
+  get('try-practice').disabled = false;
+  get('replay-demo').disabled = false;
+}
+
+function showPage(page) {
+  demoRun++;
+  const steps = document.querySelectorAll('.stage-nav li');
+  pages.forEach((name, index) => {
+    get(name + '-page').hidden = name !== page;
+    if (name === page) steps[index].setAttribute('aria-current', 'step');
+    else steps[index].removeAttribute('aria-current');
+  });
+  get(page + '-page').querySelector('h2').focus({preventScroll: true});
+  window.scrollTo(0, 0);
+  if (page === 'demo') playDemo();
+}
+
+document.querySelectorAll('[data-page]').forEach(button => {
+  button.addEventListener('click', () => showPage(button.dataset.page));
+});
+get('replay-demo').addEventListener('click', playDemo);
+get('next-demo').addEventListener('click', () => {
+  demoIndex = (demoIndex + 1) % demoScenarios.length;
+  return playDemo();
+});
+</script>
+</body>
+</html>
